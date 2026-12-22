@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Quản Lý Chi Tiêu",
+    "slug": "quan-ly-chi-tieu",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Ứng dụng cần quyền Camera để chụp ảnh hóa đơn đính kèm giao dịch.",
+        "NSPhotoLibraryUsageDescription": "Ứng dụng cần quyền Thư viện ảnh để chọn ảnh hóa đơn đính kèm giao dịch."
+      }
+    },
+    "android": {
+      "package": "com.ender909v1.quanlychitieu",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Ứng dụng cần quyền truy cập thư viện ảnh để đính kèm ảnh hóa đơn.",
+          "cameraPermission": "Ứng dụng cần quyền truy cập camera để chụp ảnh hóa đơn."
+        }
+      ]
+    ],
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
