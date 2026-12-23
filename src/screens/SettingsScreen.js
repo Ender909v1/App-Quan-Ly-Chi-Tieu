@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -17,6 +16,7 @@ import { useTransactions } from '../context/TransactionContext';
 import { EXPENSE_CATEGORIES } from '../constants/categories';
 import { DEFAULT_WALLETS, WALLET_TYPES, getWalletInfo } from '../constants/wallets';
 import { COLORS, FONT_SIZE, RADIUS, SHADOW, SPACING } from '../constants/theme';
+import { showAlert, showConfirm } from '../utils/alerts';
 import { formatCurrency, parseAmountInput } from '../utils/formatters';
 
 const DEFAULT_WALLET_IDS = DEFAULT_WALLETS.map((w) => w.id);
@@ -70,7 +70,7 @@ export default function SettingsScreen() {
     const parsedThreshold = Number(thresholdInput.replace(/[^0-9]/g, ''));
 
     if (!Number.isFinite(parsedBudget) || parsedBudget <= 0) {
-      Alert.alert('Hạn mức không hợp lệ', 'Vui lòng nhập số tiền lớn hơn 0.');
+      showAlert('Hạn mức không hợp lệ', 'Vui lòng nhập số tiền lớn hơn 0.');
       return;
     }
     if (
@@ -78,7 +78,7 @@ export default function SettingsScreen() {
       parsedThreshold < 50 ||
       parsedThreshold > 99
     ) {
-      Alert.alert(
+      showAlert(
         'Ngưỡng cảnh báo không hợp lệ',
         'Vui lòng nhập phần trăm cảnh báo từ 50 đến 99.'
       );
@@ -86,7 +86,7 @@ export default function SettingsScreen() {
     }
 
     await updateBudgetSettings(parsedBudget, parsedThreshold);
-    Alert.alert(
+    showAlert(
       'Đã lưu cài đặt',
       `Hạn mức tháng: ${formatCurrency(parsedBudget)} (cảnh báo khi đạt ${parsedThreshold}%).`
     );
@@ -96,7 +96,7 @@ export default function SettingsScreen() {
   const handleAddWallet = async () => {
     const trimmedName = walletName.trim();
     if (!trimmedName) {
-      Alert.alert('Thiếu tên nguồn tiền', 'Vui lòng nhập tên nguồn tiền.');
+      showAlert('Thiếu tên nguồn tiền', 'Vui lòng nhập tên nguồn tiền.');
       return;
     }
 
@@ -117,22 +117,17 @@ export default function SettingsScreen() {
     setWalletName('');
     setWalletInitialText('0');
     setShowWalletForm(false);
-    Alert.alert('Thành công', `Đã thêm nguồn tiền "${trimmedName}".`);
+    showAlert('Thành công', `Đã thêm nguồn tiền "${trimmedName}".`);
   };
 
   // Xóa nguồn tiền do người dùng tự thêm
   const handleDeleteWallet = (wallet) => {
-    Alert.alert(
+    showConfirm(
       'Xóa nguồn tiền',
       `Bạn có chắc muốn xóa nguồn tiền "${wallet.name}"?`,
-      [
-        { text: 'Hủy', style: 'cancel' },
-        {
-          text: 'Xóa',
-          style: 'destructive',
-          onPress: () => deleteWallet(wallet.id),
-        },
-      ]
+      () => deleteWallet(wallet.id),
+      'Xóa',
+      true
     );
   };
 
@@ -143,15 +138,15 @@ export default function SettingsScreen() {
     const parsedDay = Number(recDayText.replace(/[^0-9]/g, ''));
 
     if (!trimmedTitle) {
-      Alert.alert('Thiếu tên khoản định kỳ', 'Vui lòng nhập tên khoản chi.');
+      showAlert('Thiếu tên khoản định kỳ', 'Vui lòng nhập tên khoản chi.');
       return;
     }
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      Alert.alert('Số tiền không hợp lệ', 'Vui lòng nhập số tiền lớn hơn 0.');
+      showAlert('Số tiền không hợp lệ', 'Vui lòng nhập số tiền lớn hơn 0.');
       return;
     }
     if (!Number.isFinite(parsedDay) || parsedDay < 1 || parsedDay > 28) {
-      Alert.alert('Ngày không hợp lệ', 'Vui lòng nhập ngày trong tháng từ 1 đến 28.');
+      showAlert('Ngày không hợp lệ', 'Vui lòng nhập ngày trong tháng từ 1 đến 28.');
       return;
     }
 
@@ -171,7 +166,7 @@ export default function SettingsScreen() {
     setRecNote('');
     setShowRecurringForm(false);
 
-    Alert.alert(
+    showAlert(
       'Đã thêm khoản định kỳ',
       generatedCount > 0
         ? `Đã thêm "${trimmedTitle}" và tự động tạo ngay giao dịch cho tháng này.`
@@ -181,57 +176,42 @@ export default function SettingsScreen() {
 
   // Cho phép tạo ngay 1 giao dịch từ khoản định kỳ để kiểm thử hoặc ghi nhận sớm
   const handleTriggerRecurringNow = (item) => {
-    Alert.alert(
+    showConfirm(
       'Tạo giao dịch định kỳ',
       `Tạo ngay giao dịch "${item.title}" (${formatCurrency(item.amount)}) cho tháng này?`,
-      [
-        { text: 'Hủy', style: 'cancel' },
-        {
-          text: 'Tạo ngay',
-          onPress: async () => {
-            await triggerRecurringItemNow(item);
-            Alert.alert(
-              'Đã tạo giao dịch',
-              `Đã thêm khoản "${item.title}" vào danh sách giao dịch.`
-            );
-          },
-        },
-      ]
+      async () => {
+        await triggerRecurringItemNow(item);
+        showAlert(
+          'Đã tạo giao dịch',
+          `Đã thêm khoản "${item.title}" vào danh sách giao dịch.`
+        );
+      },
+      'Tạo ngay'
     );
   };
 
   // Xóa khoản định kỳ hằng tháng
   const handleDeleteRecurring = (item) => {
-    Alert.alert(
+    showConfirm(
       'Xóa khoản định kỳ',
       `Ngừng và xóa khoản định kỳ "${item.title}"?`,
-      [
-        { text: 'Hủy', style: 'cancel' },
-        {
-          text: 'Xóa',
-          style: 'destructive',
-          onPress: () => deleteRecurringItem(item.id),
-        },
-      ]
+      () => deleteRecurringItem(item.id),
+      'Xóa',
+      true
     );
   };
 
   // Khôi phục toàn bộ dữ liệu về 12 giao dịch mẫu ban đầu
   const handleResetSeed = () => {
-    Alert.alert(
+    showConfirm(
       'Khôi phục dữ liệu mẫu',
       'Thao tác này sẽ đưa danh sách về đúng 12 giao dịch mẫu, 3 nguồn tiền và 2 khoản định kỳ ban đầu. Bạn có chắc muốn tiếp tục?',
-      [
-        { text: 'Hủy', style: 'cancel' },
-        {
-          text: 'Khôi phục',
-          style: 'destructive',
-          onPress: async () => {
-            await resetSeedData();
-            Alert.alert('Hoàn tất', 'Đã khôi phục bộ dữ liệu mẫu thành công.');
-          },
-        },
-      ]
+      async () => {
+        await resetSeedData();
+        showAlert('Hoàn tất', 'Đã khôi phục bộ dữ liệu mẫu thành công.');
+      },
+      'Khôi phục',
+      true
     );
   };
 

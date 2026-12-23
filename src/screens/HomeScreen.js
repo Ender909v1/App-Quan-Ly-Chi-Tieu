@@ -13,6 +13,7 @@ import { useTransactions } from '../context/TransactionContext';
 import SummaryCard from '../components/SummaryCard';
 import TransactionItem from '../components/TransactionItem';
 import EmptyState from '../components/EmptyState';
+import MonthYearPickerModal from '../components/MonthYearPickerModal';
 import { getCategoryInfo } from '../constants/categories';
 import { COLORS, FONT_SIZE, RADIUS, SHADOW, SPACING } from '../constants/theme';
 import {
@@ -31,10 +32,12 @@ export default function HomeScreen({ navigation }) {
     monthlyBudget,
     warningThreshold,
     isLoading,
+    deleteTransactionsByMonths,
   } = useTransactions();
 
   const [selectedMonth, setSelectedMonth] = useState(getMonthKey());
   const [viewAllTime, setViewAllTime] = useState(false);
+  const [showMonthModal, setShowMonthModal] = useState(false);
 
   // Lọc danh sách giao dịch theo kỳ đang chọn (tháng hiện tại hoặc toàn bộ)
   const periodTransactions = useMemo(() => {
@@ -192,7 +195,7 @@ export default function HomeScreen({ navigation }) {
           </TouchableOpacity>
         </View>
 
-        {/* Thanh chọn tháng hoặc xem toàn bộ thời gian */}
+        {/* Thanh chọn tháng/năm nhanh (bấm vào nhãn tháng để mở lịch & quản lý xóa tháng) */}
         <View style={styles.periodBar}>
           <View style={styles.monthStepper}>
             <TouchableOpacity
@@ -204,9 +207,25 @@ export default function HomeScreen({ navigation }) {
             >
               <Ionicons name="chevron-back" size={18} color={COLORS.text} />
             </TouchableOpacity>
-            <Text style={styles.monthLabel}>
-              {viewAllTime ? 'Tất cả thời gian' : formatMonthLabel(selectedMonth)}
-            </Text>
+            <TouchableOpacity
+              style={styles.monthLabelBtn}
+              activeOpacity={0.75}
+              onPress={() => setShowMonthModal(true)}
+            >
+              <Ionicons
+                name="calendar-outline"
+                size={15}
+                color={COLORS.primary}
+              />
+              <Text style={styles.monthLabel}>
+                {viewAllTime ? 'Tất cả thời gian' : formatMonthLabel(selectedMonth)}
+              </Text>
+              <Ionicons
+                name="chevron-down"
+                size={14}
+                color={COLORS.textMuted}
+              />
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.monthArrow}
               onPress={() => {
@@ -483,6 +502,21 @@ export default function HomeScreen({ navigation }) {
           <Text style={styles.bottomAddText}>+ Thêm giao dịch mới</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      {/* Hộp thoại lịch tháng/năm & xóa tháng thừa */}
+      <MonthYearPickerModal
+        visible={showMonthModal}
+        onClose={() => setShowMonthModal(false)}
+        selectedMonth={selectedMonth}
+        isAllTime={viewAllTime}
+        onSelectMonth={(monthKey) => {
+          setViewAllTime(false);
+          setSelectedMonth(monthKey);
+        }}
+        onSelectAllTime={() => setViewAllTime(true)}
+        transactions={transactions}
+        onDeleteMonths={deleteTransactionsByMonths}
+      />
     </SafeAreaView>
   );
 }
@@ -560,11 +594,17 @@ const styles = StyleSheet.create({
   monthArrow: {
     padding: 4,
   },
+  monthLabelBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
   monthLabel: {
     fontSize: FONT_SIZE.sm,
     fontWeight: '700',
     color: COLORS.text,
-    marginHorizontal: SPACING.sm,
+    marginHorizontal: 6,
   },
   allTimeChip: {
     paddingHorizontal: 12,

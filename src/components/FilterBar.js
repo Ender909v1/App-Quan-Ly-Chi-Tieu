@@ -10,6 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { getCategoriesByType } from '../constants/categories';
 import { COLORS, FONT_SIZE, RADIUS, SPACING } from '../constants/theme';
+import { formatMonthLabel } from '../utils/formatters';
 
 const TYPE_OPTIONS = [
   { key: 'all', label: 'Tất cả' },
@@ -39,6 +40,8 @@ export default function FilterBar({
   wallets,
   selectedTimeRange,
   onChangeTimeRange,
+  selectedMonthKey,
+  onOpenMonthPicker,
   customStartDate,
   onChangeCustomStartDate,
   customEndDate,
@@ -100,7 +103,7 @@ export default function FilterBar({
         })}
       </View>
 
-      {/* Thanh cuộn ngang lọc theo thời gian */}
+      {/* Thanh cuộn ngang lọc theo thời gian + nút mở lịch tháng/năm nhanh */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -109,6 +112,37 @@ export default function FilterBar({
         <View style={styles.rowTag}>
           <Ionicons name="calendar-outline" size={13} color={COLORS.textMuted} />
         </View>
+        {onOpenMonthPicker ? (
+          <TouchableOpacity
+            style={[
+              styles.chip,
+              selectedTimeRange === 'month' && styles.chipActive,
+              styles.calendarQuickChip,
+            ]}
+            onPress={onOpenMonthPicker}
+          >
+            <Ionicons
+              name="calendar-number-outline"
+              size={13}
+              color={
+                selectedTimeRange === 'month'
+                  ? COLORS.primaryDark
+                  : COLORS.primary
+              }
+            />
+            <Text
+              style={[
+                styles.chipText,
+                styles.calendarQuickChipText,
+                selectedTimeRange === 'month' && styles.chipTextActive,
+              ]}
+            >
+              {selectedTimeRange === 'month' && selectedMonthKey
+                ? formatMonthLabel(selectedMonthKey)
+                : 'Lịch tháng/năm'}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
         {TIME_OPTIONS.map((option) => {
           const isActive = selectedTimeRange === option.key;
           return (
@@ -322,6 +356,17 @@ const styles = StyleSheet.create({
   chipTextActive: {
     color: COLORS.primaryDark,
     fontWeight: '700',
+  },
+  calendarQuickChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderColor: '#93C5FD',
+    backgroundColor: '#EFF6FF',
+  },
+  calendarQuickChipText: {
+    marginLeft: 4,
+    color: COLORS.primaryDark,
+    fontWeight: '600',
   },
   customDateRow: {
     flexDirection: 'row',

@@ -12,6 +12,7 @@ import { useTransactions } from '../context/TransactionContext';
 import FilterBar from '../components/FilterBar';
 import TransactionItem from '../components/TransactionItem';
 import EmptyState from '../components/EmptyState';
+import MonthYearPickerModal from '../components/MonthYearPickerModal';
 import { getCategoriesByType } from '../constants/categories';
 import { COLORS, FONT_SIZE, RADIUS, SHADOW, SPACING } from '../constants/theme';
 import {
@@ -25,13 +26,15 @@ import {
 
 // Màn hình Danh sách giao dịch: FlatList tách Component + Tìm kiếm + Lọc theo Loại, Thời gian, Nguồn tiền, Danh mục
 export default function TransactionListScreen({ navigation, route }) {
-  const { transactions, wallets } = useTransactions();
+  const { transactions, wallets, deleteTransactionsByMonths } = useTransactions();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedType, setSelectedType] = useState('all');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedWalletId, setSelectedWalletId] = useState('all');
   const [selectedTimeRange, setSelectedTimeRange] = useState('all');
+  const [selectedMonthKey, setSelectedMonthKey] = useState(getMonthKey());
+  const [showMonthModal, setShowMonthModal] = useState(false);
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
 
@@ -60,6 +63,7 @@ export default function TransactionListScreen({ navigation, route }) {
     setSelectedCategory('all');
     setSelectedWalletId('all');
     setSelectedTimeRange('all');
+    setSelectedMonthKey(getMonthKey());
     setCustomStartDate('');
     setCustomEndDate('');
   };
@@ -135,6 +139,13 @@ export default function TransactionListScreen({ navigation, route }) {
         ) {
           return false;
         }
+        if (
+          selectedTimeRange === 'month' &&
+          selectedMonthKey &&
+          getMonthKey(txDate) !== selectedMonthKey
+        ) {
+          return false;
+        }
         if (selectedTimeRange === 'custom') {
           if (validStart && txDate < validStart) return false;
           if (validEnd && txDate > validEnd) return false;
@@ -154,6 +165,7 @@ export default function TransactionListScreen({ navigation, route }) {
     selectedCategory,
     selectedWalletId,
     selectedTimeRange,
+    selectedMonthKey,
     customStartDate,
     customEndDate,
   ]);
@@ -213,6 +225,8 @@ export default function TransactionListScreen({ navigation, route }) {
         wallets={wallets}
         selectedTimeRange={selectedTimeRange}
         onChangeTimeRange={setSelectedTimeRange}
+        selectedMonthKey={selectedMonthKey}
+        onOpenMonthPicker={() => setShowMonthModal(true)}
         customStartDate={customStartDate}
         onChangeCustomStartDate={setCustomStartDate}
         customEndDate={customEndDate}
@@ -266,6 +280,21 @@ export default function TransactionListScreen({ navigation, route }) {
       >
         <Ionicons name="add" size={28} color={COLORS.white} />
       </TouchableOpacity>
+
+      {/* Hộp thoại lịch tháng/năm để lọc nhanh theo tháng hoặc xóa tháng không mong muốn */}
+      <MonthYearPickerModal
+        visible={showMonthModal}
+        onClose={() => setShowMonthModal(false)}
+        selectedMonth={selectedMonthKey}
+        isAllTime={selectedTimeRange === 'all'}
+        onSelectMonth={(monthKey) => {
+          setSelectedMonthKey(monthKey);
+          setSelectedTimeRange('month');
+        }}
+        onSelectAllTime={() => setSelectedTimeRange('all')}
+        transactions={transactions}
+        onDeleteMonths={deleteTransactionsByMonths}
+      />
     </SafeAreaView>
   );
 }

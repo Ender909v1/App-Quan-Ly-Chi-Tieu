@@ -152,6 +152,24 @@ export function TransactionProvider({ children }) {
     await saveTransactions(updatedList);
   };
 
+  // Xóa toàn bộ giao dịch thuộc một hoặc nhiều tháng (mảng khóa YYYY-MM)
+  const deleteTransactionsByMonths = async (monthKeys) => {
+    if (!Array.isArray(monthKeys) || monthKeys.length === 0) return 0;
+    const targetSet = new Set(monthKeys);
+    const remaining = transactions.filter(
+      (item) => !targetSet.has(getMonthKey(item.date))
+    );
+    const removedCount = transactions.length - remaining.length;
+    setTransactions(remaining);
+    await saveTransactions(remaining);
+    return removedCount;
+  };
+
+  // Xóa toàn bộ giao dịch trong một tháng cụ thể (YYYY-MM)
+  const deleteTransactionsByMonth = async (monthKey) => {
+    return deleteTransactionsByMonths([monthKey]);
+  };
+
   // Cập nhật hạn mức chi tiêu tháng và ngưỡng cảnh báo sắp vượt mức
   const updateBudgetSettings = async (newBudget, newThreshold) => {
     setMonthlyBudget(newBudget);
@@ -326,6 +344,8 @@ export function TransactionProvider({ children }) {
       addTransaction,
       updateTransaction,
       deleteTransaction,
+      deleteTransactionsByMonth,
+      deleteTransactionsByMonths,
       updateBudgetSettings,
       addWallet,
       updateWalletInitialBalance,

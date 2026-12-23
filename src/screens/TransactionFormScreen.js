@@ -1,6 +1,5 @@
 import React, { useLayoutEffect, useState } from 'react';
 import {
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -21,6 +20,7 @@ import {
   getCategoriesByType,
 } from '../constants/categories';
 import { COLORS, FONT_SIZE, RADIUS, SPACING } from '../constants/theme';
+import { showAlert } from '../utils/alerts';
 import {
   formatCurrency,
   getMonthKey,
@@ -85,7 +85,7 @@ export default function TransactionFormScreen({ navigation, route }) {
     try {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert(
+        showAlert(
           'Chưa cấp quyền Camera',
           'Bạn đã từ chối quyền Camera. Vui lòng bật quyền Camera trong Cài đặt của điện thoại để chụp ảnh hóa đơn.'
         );
@@ -102,7 +102,7 @@ export default function TransactionFormScreen({ navigation, route }) {
         setReceiptUri(result.assets[0].uri);
       }
     } catch (error) {
-      Alert.alert(
+      showAlert(
         'Không thể mở Camera',
         'Thiết bị hiện tại không hỗ trợ Camera hoặc đang gặp sự cố. Bạn có thể chọn ảnh từ thư viện.'
       );
@@ -115,7 +115,7 @@ export default function TransactionFormScreen({ navigation, route }) {
       const { status } =
         await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert(
+        showAlert(
           'Chưa cấp quyền Thư viện ảnh',
           'Bạn đã từ chối quyền Thư viện ảnh. Vui lòng bật quyền trong Cài đặt để chọn ảnh hóa đơn.'
         );
@@ -132,7 +132,7 @@ export default function TransactionFormScreen({ navigation, route }) {
         setReceiptUri(result.assets[0].uri);
       }
     } catch (error) {
-      Alert.alert('Lỗi chọn ảnh', 'Không thể mở thư viện ảnh trên thiết bị.');
+      showAlert('Lỗi chọn ảnh', 'Không thể mở thư viện ảnh trên thiết bị.');
     }
   };
 
@@ -167,19 +167,19 @@ export default function TransactionFormScreen({ navigation, route }) {
   const handleSave = async () => {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      Alert.alert('Thiếu thông tin', 'Vui lòng nhập tiêu đề giao dịch.');
+      showAlert('Thiếu thông tin', 'Vui lòng nhập tiêu đề giao dịch.');
       return;
     }
 
     const numericAmount = parseAmountInput(amountText);
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-      Alert.alert('Số tiền không hợp lệ', 'Vui lòng nhập số tiền lớn hơn 0.');
+      showAlert('Số tiền không hợp lệ', 'Vui lòng nhập số tiền lớn hơn 0.');
       return;
     }
 
     const trimmedDate = date.trim();
     if (!isValidDateString(trimmedDate)) {
-      Alert.alert(
+      showAlert(
         'Ngày không hợp lệ',
         'Vui lòng nhập ngày đúng định dạng YYYY-MM-DD (ví dụ: 2026-12-22).'
       );
@@ -212,9 +212,9 @@ export default function TransactionFormScreen({ navigation, route }) {
       );
 
       if (warningMessage) {
-        Alert.alert('Cảnh báo hạn mức chi tiêu', warningMessage, [
-          { text: 'Đã hiểu', onPress: () => navigation.goBack() },
-        ]);
+        showAlert('Cảnh báo hạn mức chi tiêu', warningMessage, () =>
+          navigation.goBack()
+        );
       } else {
         navigation.goBack();
       }

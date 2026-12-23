@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Alert,
   Image,
   ScrollView,
   StyleSheet,
@@ -15,6 +14,7 @@ import EmptyState from '../components/EmptyState';
 import { getCategoryInfo } from '../constants/categories';
 import { getWalletInfo } from '../constants/wallets';
 import { COLORS, FONT_SIZE, RADIUS, SHADOW, SPACING } from '../constants/theme';
+import { showConfirm } from '../utils/alerts';
 import { formatDateDisplay, formatSignedCurrency } from '../utils/formatters';
 
 // Màn hình Xem chi tiết giao dịch: tra cứu mới nhất từ Context bằng transactionId, hiển thị ảnh hóa đơn và Sửa/Xóa
@@ -45,20 +45,15 @@ export default function TransactionDetailScreen({ navigation, route }) {
 
   // Mở hộp thoại xác nhận trước khi xóa giao dịch
   const handleDelete = () => {
-    Alert.alert(
+    showConfirm(
       'Xác nhận xóa',
       `Bạn có chắc chắn muốn xóa giao dịch "${transaction.title}" không?`,
-      [
-        { text: 'Hủy', style: 'cancel' },
-        {
-          text: 'Xóa',
-          style: 'destructive',
-          onPress: async () => {
-            await deleteTransaction(transaction.id);
-            navigation.goBack();
-          },
-        },
-      ]
+      async () => {
+        await deleteTransaction(transaction.id);
+        navigation.goBack();
+      },
+      'Xóa',
+      true
     );
   };
 
