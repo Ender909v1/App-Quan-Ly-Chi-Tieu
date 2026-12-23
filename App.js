@@ -36,7 +36,7 @@ const styles = StyleSheet.create({
   webShell: {
     flex: 1,
     width: '100%',
-    height: '100%',
+    height: Platform.OS === 'web' ? '100vh' : '100%',
     backgroundColor: '#E5E7EB',
     alignItems: 'center',
   },
@@ -45,6 +45,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 480,
     height: '100%',
+    minHeight: 0,
     backgroundColor: COLORS.background,
     overflow: 'hidden',
     borderLeftWidth: 1,
