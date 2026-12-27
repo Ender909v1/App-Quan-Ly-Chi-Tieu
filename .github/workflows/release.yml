@@ -1,0 +1,219 @@
+name: Release Android & iOS
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0). Defaults to v<app.json version>'
+        required: false
+        default: ''
+      android_architectures:
+        description: 'Android CPU architectures (e.g. arm64-v8a or armeabi-v7a,arm64-v8a)'
+        required: false
+        default: 'arm64-v8a'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Generate Android project (Expo Prebuild)
+        run: npx expo prebuild --platform android --non-interactive
+
+      - name: Build Android Release APK
+        working-directory: android
+        env:
+          ARCHS: ${{ inputs.android_architectures || 'arm64-v8a' }}
+        run: |
+          sed -i 's/org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m/' gradle.properties || true
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures="${ARCHS}"
+
+      - name: Prepare APK artifact
+        run: |
+          mkdir -p output
+          cp android/app/build/outputs/apk/release/app-release.apk output/QuanLyChiTieu-android.apk
+          ls -lh output/QuanLyChiTieu-android.apk
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-apk
+          path: output/QuanLyChiTieu-android.apk
+          retention-days: 7
+
+  build-ios:
+    name: Build iOS Unsigned IPA
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Generate iOS project (Expo Prebuild)
+        run: npx expo prebuild --platform ios --non-interactive --no-install
+
+      - name: Configure Node path for Xcode
+        run: |
+          NODE_PATH="$(command -v node)"
+          echo "export NODE_BINARY=${NODE_PATH}" > ios/.xcode.env.local
+          cat ios/.xcode.env.local
+
+      - name: Install CocoaPods dependencies
+        working-directory: ios
+        run: pod install
+
+      - name: Detect Xcode workspace and scheme
+        id: xcode
+        run: |
+          WORKSPACE=$(find ios -maxdepth 1 -name "*.xcworkspace" | head -n 1)
+          if [ -z "$WORKSPACE" ]; then
+            echo "Error: No .xcworkspace found in ios/"
+            ls -la ios
+            exit 1
+          fi
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          echo "workspace=$WORKSPACE" >> "$GITHUB_OUTPUT"
+          echo "scheme=$SCHEME" >> "$GITHUB_OUTPUT"
+          echo "Detected workspace: $WORKSPACE"
+          echo "Detected scheme: $SCHEME"
+          xcodebuild -version
+
+      - name: Archive unsigned iOS app
+        run: |
+          mkdir -p "$PWD/build"
+          xcodebuild -quiet archive \
+            -workspace "${{ steps.xcode.outputs.workspace }}" \
+            -scheme "${{ steps.xcode.outputs.scheme }}" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/QuanLyChiTieu.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_IDENTITY="" \
+            EXPANDED_CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            DEVELOPMENT_TEAM=""
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH=$(find "$PWD/build/QuanLyChiTieu.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "Error: No .app bundle found in archive!"
+            find "$PWD/build/QuanLyChiTieu.xcarchive" -maxdepth 3
+            exit 1
+          fi
+          echo "Packaging $APP_PATH"
+          OUT_DIR="$PWD/output"
+          mkdir -p "$PWD/build/Payload" "$OUT_DIR"
+          cp -R "$APP_PATH" "$PWD/build/Payload/"
+          (cd "$PWD/build" && zip -qr "$OUT_DIR/QuanLyChiTieu-ios-unsigned.ipa" Payload)
+          ls -lh "$OUT_DIR/QuanLyChiTieu-ios-unsigned.ipa"
+
+      - name: Upload iOS IPA artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-ipa
+          path: output/QuanLyChiTieu-ios-unsigned.ipa
+          retention-days: 7
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-android, build-ios]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download Android APK
+        uses: actions/download-artifact@v8
+        with:
+          name: android-apk
+          path: release-assets
+
+      - name: Download iOS IPA
+        uses: actions/download-artifact@v8
+        with:
+          name: ios-ipa
+          path: release-assets
+
+      - name: Determine release tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          elif [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            VERSION=$(node -p "require('./app.json').expo.version")
+            TAG="v${VERSION}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $TAG"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          ls -lh release-assets
+          cat << 'EOF' > release-notes.md
+          ## Quản Lý Chi Tiêu (__TAG__)
+
+          ### Tải về / Downloads
+          - **Android (`.apk`)**: `QuanLyChiTieu-android.apk` — Tải trực tiếp và cài đặt trên thiết bị Android (cho phép cài đặt từ nguồn không xác định nếu được hỏi).
+          - **iOS (`.ipa` unsigned)**: `QuanLyChiTieu-ios-unsigned.ipa` — File IPA chưa ký (không cần tài khoản Apple Developer trả phí). Cài đặt qua **AltStore**, **SideStore**, **Sideloadly**, hoặc **TrollStore**.
+          EOF
+          sed -i "s/__TAG__/${TAG}/g" release-notes.md
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" release-assets/* \
+              --target "$GITHUB_SHA" \
+              --title "Quản Lý Chi Tiêu ${TAG}" \
+              --notes-file release-notes.md \
+              --latest
+          fi
