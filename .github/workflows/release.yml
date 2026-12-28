@@ -56,8 +56,19 @@ jobs:
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures="${ARCHS}"
 
       - name: Align, Sign (v1/v2/v3) and Verify APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPECTED_CERT_SHA256: c53d8a92c4f41b806857e9cfe9e775fbddcbfedcf7f10a0161f1f36d246a24a9
         run: |
           set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ] || [ -z "${ANDROID_KEYSTORE_PASSWORD:-}" ] || [ -z "${ANDROID_KEY_ALIAS:-}" ] || [ -z "${ANDROID_KEY_PASSWORD:-}" ]; then
+            echo "::error::Missing Android signing secrets (ANDROID_KEYSTORE_BASE64 / PASSWORD / ALIAS). Refusing to generate a random keystore because it breaks in-place updates."
+            exit 1
+          fi
+
           BUILD_TOOLS_DIR="$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)"
           echo "Using build-tools: ${BUILD_TOOLS_DIR}"
 
@@ -67,30 +78,32 @@ jobs:
             RAW_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
           fi
 
-          keytool -genkeypair -v \
-            -keystore output/release.keystore \
-            -alias quanlychitieu \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass quanlychitieu123 \
-            -keypass quanlychitieu123 \
-            -dname "CN=QuanLyChiTieu, OU=App, O=Ender909v1, L=HCM, ST=HCM, C=VN"
+          printf '%s' "${ANDROID_KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 -d > output/release.p12
+          trap 'rm -f output/release.p12 output/aligned.apk' EXIT
 
           "${BUILD_TOOLS_DIR}/zipalign" -p -f -v 4 "${RAW_APK}" output/aligned.apk
 
           "${BUILD_TOOLS_DIR}/apksigner" sign \
-            --ks output/release.keystore \
-            --ks-key-alias quanlychitieu \
-            --ks-pass pass:quanlychitieu123 \
-            --key-pass pass:quanlychitieu123 \
+            --ks output/release.p12 \
+            --ks-type PKCS12 \
+            --ks-key-alias "${ANDROID_KEY_ALIAS}" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
             --out output/QuanLyChiTieu-android.apk \
             output/aligned.apk
 
-          "${BUILD_TOOLS_DIR}/apksigner" verify --verbose --print-certs output/QuanLyChiTieu-android.apk
+          VERIFY_OUT="$("${BUILD_TOOLS_DIR}/apksigner" verify --verbose --print-certs output/QuanLyChiTieu-android.apk)"
+          echo "${VERIFY_OUT}"
+
+          ACTUAL_CERT="$(printf '%s\n' "${VERIFY_OUT}" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]')"
+          if [ "${ACTUAL_CERT}" != "${EXPECTED_CERT_SHA256}" ]; then
+            echo "::error::APK certificate SHA-256 mismatch! Expected ${EXPECTED_CERT_SHA256}, got ${ACTUAL_CERT:-none}"
+            exit 1
+          fi
+          echo "Verified pinned APK certificate SHA-256: ${ACTUAL_CERT}"
           ls -lh output/QuanLyChiTieu-android.apk
 
       - name: Upload Android APK artifact
