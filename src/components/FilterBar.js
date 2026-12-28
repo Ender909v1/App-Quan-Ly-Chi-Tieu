@@ -159,12 +159,12 @@ export default function FilterBar({
         })}
       </ScrollView>
 
-      {/* Ô nhập khoảng ngày tùy chọn khi người dùng chọn Lọc thời gian: Tùy chọn */}
+      {/* Ô nhập khoảng ngày tùy chọn kiểu Việt Nam (DD/MM/YYYY) */}
       {selectedTimeRange === 'custom' ? (
         <View style={styles.customDateRow}>
           <TextInput
             style={styles.dateInput}
-            placeholder="Từ YYYY-MM-DD"
+            placeholder="Từ DD/MM/YYYY"
             placeholderTextColor={COLORS.textMuted}
             value={customStartDate}
             onChangeText={onChangeCustomStartDate}
@@ -173,7 +173,7 @@ export default function FilterBar({
           <Text style={styles.dateSeparator}>đến</Text>
           <TextInput
             style={styles.dateInput}
-            placeholder="Đến YYYY-MM-DD"
+            placeholder="Đến DD/MM/YYYY"
             placeholderTextColor={COLORS.textMuted}
             value={customEndDate}
             onChangeText={onChangeCustomEndDate}

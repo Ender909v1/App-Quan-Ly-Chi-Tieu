@@ -20,7 +20,7 @@ import {
   getDateDaysAgoString,
   getMonthKey,
   getTodayDateString,
-  isValidDateString,
+  parseVietnameseDateInput,
   shiftMonthKey,
 } from '../utils/formatters';
 
@@ -82,12 +82,8 @@ export default function TransactionListScreen({ navigation, route }) {
     const sevenDaysAgoStr = getDateDaysAgoString(6);
     const currentMonthKey = getMonthKey();
     const lastMonthKey = shiftMonthKey(currentMonthKey, -1);
-    const validStart = isValidDateString(customStartDate)
-      ? customStartDate.trim()
-      : null;
-    const validEnd = isValidDateString(customEndDate)
-      ? customEndDate.trim()
-      : null;
+    const validStart = parseVietnameseDateInput(customStartDate);
+    const validEnd = parseVietnameseDateInput(customEndDate);
 
     return transactions
       .filter((item) => {

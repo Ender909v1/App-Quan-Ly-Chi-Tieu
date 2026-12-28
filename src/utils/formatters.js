@@ -86,6 +86,39 @@ export function isValidDateString(dateStr) {
   );
 }
 
+// Kiểm tra ngày YYYY-MM-DD có nằm sau ngày hiện tại không
+export function isFutureDateString(dateStr) {
+  if (!isValidDateString(dateStr)) return false;
+  return dateStr.trim() > getTodayDateString();
+}
+
+// Tách chuỗi YYYY-MM-DD thành 3 phần Ngày / Tháng / Năm để điền vào 3 ô nhập
+export function splitDateParts(dateStr) {
+  const safe = isValidDateString(dateStr) ? dateStr.trim() : getTodayDateString();
+  const [year, month, day] = safe.split('-');
+  return { day, month, year };
+}
+
+// Ghép 3 ô Ngày / Tháng / Năm về chuẩn YYYY-MM-DD để lưu trữ và so sánh
+export function buildDateFromParts(dayText, monthText, yearText) {
+  const cleanDay = String(dayText || '').replace(/[^0-9]/g, '');
+  const cleanMonth = String(monthText || '').replace(/[^0-9]/g, '');
+  const cleanYear = String(yearText || '').replace(/[^0-9]/g, '');
+  if (!cleanDay || !cleanMonth || cleanYear.length !== 4) return '';
+  return `${cleanYear}-${cleanMonth.padStart(2, '0')}-${cleanDay.padStart(2, '0')}`;
+}
+
+// Chuyển ngày nhập kiểu Việt Nam (DD/MM/YYYY hoặc DD-MM-YYYY) hoặc YYYY-MM-DD sang chuẩn YYYY-MM-DD
+export function parseVietnameseDateInput(rawStr) {
+  if (!rawStr || typeof rawStr !== 'string') return null;
+  const trimmed = rawStr.trim();
+  if (isValidDateString(trimmed)) return trimmed;
+  const vnMatch = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/.exec(trimmed);
+  if (!vnMatch) return null;
+  const iso = buildDateFromParts(vnMatch[1], vnMatch[2], vnMatch[3]);
+  return isValidDateString(iso) ? iso : null;
+}
+
 // Chuyển chuỗi người dùng nhập thành số nguyên dương sạch (loại bỏ dấu chấm, phẩy, khoảng trắng)
 export function parseAmountInput(rawValue) {
   if (typeof rawValue === 'number') {

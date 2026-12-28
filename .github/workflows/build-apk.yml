@@ -1,17 +1,25 @@
-name: Build APK kiểm thử
+name: Build APK cài đặt Android
 
 on:
   workflow_dispatch:
     inputs:
       architectures:
-        description: 'Kiến trúc CPU Android (arm64-v8a nhanh cho điện thoại 64-bit)'
+        description: 'Kiến trúc CPU Android (mặc định arm64-v8a,armeabi-v7a tương thích mọi máy Android)'
         required: false
-        default: 'arm64-v8a'
+        default: 'arm64-v8a,armeabi-v7a'
+      publish_release:
+        description: 'Đăng trực tiếp file .apk lên GitHub Releases (link README tải thẳng không cần giải nén)'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
 
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
 
     steps:
       - name: Lấy mã nguồn
@@ -40,17 +48,65 @@ jobs:
         run: |
           sed -i 's/org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m/' gradle.properties || true
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=${{ inputs.architectures || 'arm64-v8a' }}
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=${{ inputs.architectures || 'arm64-v8a,armeabi-v7a' }}
 
-      - name: Đổi tên file APK đầu ra
+      - name: Căn chỉnh và ký chữ ký số v1/v2/v3 cho file APK
         run: |
+          set -euo pipefail
+          BUILD_TOOLS_DIR="$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)"
+          echo "Using build-tools: ${BUILD_TOOLS_DIR}"
+
           mkdir -p output
-          cp android/app/build/outputs/apk/release/app-release.apk output/QuanLyChiTieu.apk
+          RAW_APK="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "${RAW_APK}" ]; then
+            RAW_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          fi
+
+          # Tạo keystore ký phát hành chuẩn để mọi điện thoại Android cài đặt trực tiếp không báo lỗi chưa ký
+          keytool -genkeypair -v \
+            -keystore output/release.keystore \
+            -alias quanlychitieu \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass quanlychitieu123 \
+            -keypass quanlychitieu123 \
+            -dname "CN=QuanLyChiTieu, OU=App, O=Ender909v1, L=HCM, ST=HCM, C=VN"
+
+          "${BUILD_TOOLS_DIR}/zipalign" -p -f -v 4 "${RAW_APK}" output/aligned.apk
+
+          "${BUILD_TOOLS_DIR}/apksigner" sign \
+            --ks output/release.keystore \
+            --ks-key-alias quanlychitieu \
+            --ks-pass pass:quanlychitieu123 \
+            --key-pass pass:quanlychitieu123 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out output/QuanLyChiTieu.apk \
+            output/aligned.apk
+
+          "${BUILD_TOOLS_DIR}/apksigner" verify --verbose --print-certs output/QuanLyChiTieu.apk
           ls -lh output/QuanLyChiTieu.apk
 
-      - name: Tải lên Artifact APK kiểm thử
+      - name: Tải lên Artifact APK
         uses: actions/upload-artifact@v4
         with:
           name: QuanLyChiTieu-apk
           path: output/QuanLyChiTieu.apk
-          retention-days: 7
+          retention-days: 14
+
+      - name: Đăng file APK trực tiếp lên GitHub Releases
+        if: ${{ inputs.publish_release != false }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.0"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" output/QuanLyChiTieu.apk --clobber
+          else
+            gh release create "${TAG}" output/QuanLyChiTieu.apk \
+              --title "Quản Lý Chi Tiêu v1.0.0" \
+              --notes "Tải trực tiếp file QuanLyChiTieu.apk để cài trên điện thoại Android." \
+              --latest
+          fi

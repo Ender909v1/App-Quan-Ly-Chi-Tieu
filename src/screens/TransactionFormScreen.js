@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
@@ -22,11 +22,15 @@ import {
 import { COLORS, FONT_SIZE, RADIUS, SPACING } from '../constants/theme';
 import { showAlert } from '../utils/alerts';
 import {
+  buildDateFromParts,
   formatCurrency,
+  formatDateDisplay,
   getMonthKey,
   getTodayDateString,
+  isFutureDateString,
   isValidDateString,
   parseAmountInput,
+  splitDateParts,
 } from '../utils/formatters';
 
 // Màn hình Thêm mới / Chỉnh sửa giao dịch có tích hợp chọn nguồn tiền và chụp/chọn ảnh hóa đơn
@@ -54,10 +58,50 @@ export default function TransactionFormScreen({ navigation, route }) {
   const [walletId, setWalletId] = useState(
     transaction?.walletId || (wallets[0]?.id || 'cash')
   );
-  const [date, setDate] = useState(transaction?.date || getTodayDateString());
+  const initialDateParts = splitDateParts(
+    transaction?.date || getTodayDateString()
+  );
+  const [dayText, setDayText] = useState(initialDateParts.day);
+  const [monthText, setMonthText] = useState(initialDateParts.month);
+  const [yearText, setYearText] = useState(initialDateParts.year);
   const [note, setNote] = useState(transaction?.note || '');
   const [receiptUri, setReceiptUri] = useState(transaction?.receiptUri || null);
   const [isSaving, setIsSaving] = useState(false);
+
+  const monthInputRef = useRef(null);
+  const yearInputRef = useRef(null);
+
+  // Điền nhanh ngày hiện tại vào 3 ô Ngày / Tháng / Năm
+  const handleFillToday = () => {
+    const todayParts = splitDateParts(getTodayDateString());
+    setDayText(todayParts.day);
+    setMonthText(todayParts.month);
+    setYearText(todayParts.year);
+  };
+
+  // Xử lý nhập ô Ngày: chỉ giữ chữ số và tự chuyển sang ô Tháng khi nhập đủ 2 số
+  const handleChangeDay = (value) => {
+    const digits = value.replace(/[^0-9]/g, '').slice(0, 2);
+    setDayText(digits);
+    if (digits.length === 2) {
+      monthInputRef.current?.focus();
+    }
+  };
+
+  // Xử lý nhập ô Tháng: chỉ giữ chữ số và tự chuyển sang ô Năm khi nhập đủ 2 số
+  const handleChangeMonth = (value) => {
+    const digits = value.replace(/[^0-9]/g, '').slice(0, 2);
+    setMonthText(digits);
+    if (digits.length === 2) {
+      yearInputRef.current?.focus();
+    }
+  };
+
+  // Xử lý nhập ô Năm: chỉ giữ tối đa 4 chữ số
+  const handleChangeYear = (value) => {
+    const digits = value.replace(/[^0-9]/g, '').slice(0, 4);
+    setYearText(digits);
+  };
 
   // Đặt tiêu đề thanh điều hướng động theo chế độ Thêm mới hay Chỉnh sửa
   useLayoutEffect(() => {
@@ -177,11 +221,19 @@ export default function TransactionFormScreen({ navigation, route }) {
       return;
     }
 
-    const trimmedDate = date.trim();
+    const trimmedDate = buildDateFromParts(dayText, monthText, yearText);
     if (!isValidDateString(trimmedDate)) {
       showAlert(
         'Ngày không hợp lệ',
-        'Vui lòng nhập ngày đúng định dạng YYYY-MM-DD (ví dụ: 2026-12-22).'
+        'Vui lòng nhập đúng Ngày / Tháng / Năm hợp lệ (ví dụ: 28 / 12 / 2026).'
+      );
+      return;
+    }
+
+    if (isFutureDateString(trimmedDate)) {
+      showAlert(
+        'Không thể chọn ngày tương lai',
+        `Ngày giao dịch không được sau hôm nay (${formatDateDisplay(getTodayDateString())}). Nếu muốn hẹn khoản chi tháng sau, hãy tạo trong mục Khoản định kỳ ở Cài đặt.`
       );
       return;
     }
@@ -368,21 +420,60 @@ export default function TransactionFormScreen({ navigation, route }) {
             })}
           </View>
 
-          {/* Nhập Ngày giao dịch */}
+          {/* Nhập Ngày giao dịch chia 3 ô Ngày / Tháng / Năm theo chuẩn Việt Nam */}
           <View style={styles.dateLabelRow}>
-            <Text style={styles.label}>Ngày (YYYY-MM-DD) *</Text>
-            <TouchableOpacity onPress={() => setDate(getTodayDateString())}>
+            <Text style={styles.label}>Ngày giao dịch (Ngày / Tháng / Năm) *</Text>
+            <TouchableOpacity onPress={handleFillToday}>
               <Text style={styles.todayLink}>Hôm nay</Text>
             </TouchableOpacity>
           </View>
-          <TextInput
-            style={styles.input}
-            placeholder="YYYY-MM-DD"
-            placeholderTextColor={COLORS.textMuted}
-            value={date}
-            onChangeText={setDate}
-            maxLength={10}
-          />
+          <View style={styles.datePartsRow}>
+            <View style={styles.datePartBox}>
+              <Text style={styles.datePartCaption}>Ngày</Text>
+              <TextInput
+                style={[styles.input, styles.datePartInput]}
+                placeholder="DD"
+                placeholderTextColor={COLORS.textMuted}
+                value={dayText}
+                onChangeText={handleChangeDay}
+                keyboardType="numeric"
+                maxLength={2}
+                returnKeyType="next"
+              />
+            </View>
+            <Text style={styles.dateSlash}>/</Text>
+            <View style={styles.datePartBox}>
+              <Text style={styles.datePartCaption}>Tháng</Text>
+              <TextInput
+                ref={monthInputRef}
+                style={[styles.input, styles.datePartInput]}
+                placeholder="MM"
+                placeholderTextColor={COLORS.textMuted}
+                value={monthText}
+                onChangeText={handleChangeMonth}
+                keyboardType="numeric"
+                maxLength={2}
+                returnKeyType="next"
+              />
+            </View>
+            <Text style={styles.dateSlash}>/</Text>
+            <View style={[styles.datePartBox, styles.dateYearBox]}>
+              <Text style={styles.datePartCaption}>Năm</Text>
+              <TextInput
+                ref={yearInputRef}
+                style={[styles.input, styles.datePartInput]}
+                placeholder="YYYY"
+                placeholderTextColor={COLORS.textMuted}
+                value={yearText}
+                onChangeText={handleChangeYear}
+                keyboardType="numeric"
+                maxLength={4}
+              />
+            </View>
+          </View>
+          <Text style={styles.dateHint}>
+            Không nhập sau ngày hiện tại ({formatDateDisplay(getTodayDateString())})
+          </Text>
 
           {/* Nhập Ghi chú */}
           <Text style={styles.label}>Ghi chú</Text>
@@ -500,6 +591,40 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.xs,
     fontWeight: '700',
     color: COLORS.primary,
+  },
+  datePartsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+  },
+  datePartBox: {
+    flex: 1,
+  },
+  dateYearBox: {
+    flex: 1.4,
+  },
+  datePartCaption: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  datePartInput: {
+    textAlign: 'center',
+    fontWeight: '700',
+    paddingHorizontal: SPACING.sm,
+  },
+  dateSlash: {
+    fontSize: FONT_SIZE.lg,
+    fontWeight: '700',
+    color: COLORS.textMuted,
+    paddingBottom: 12,
+  },
+  dateHint: {
+    marginTop: 5,
+    fontSize: 11,
+    color: COLORS.textMuted,
   },
   typeToggleRow: {
     flexDirection: 'row',
