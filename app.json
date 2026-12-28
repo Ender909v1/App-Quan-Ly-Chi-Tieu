@@ -2,13 +2,13 @@
   "expo": {
     "name": "Quản Lý Chi Tiêu",
     "slug": "quan-ly-chi-tieu",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.ender909v1.quanlychitieu",
-      "buildNumber": "2",
+      "buildNumber": "3",
       "supportsTablet": true,
       "infoPlist": {
         "NSCameraUsageDescription": "Ứng dụng cần quyền Camera để chụp ảnh hóa đơn đính kèm giao dịch.",
@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "com.ender909v1.quanlychitieu",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#2563EB",
         "foregroundImage": "./assets/android-icon-foreground.png",
